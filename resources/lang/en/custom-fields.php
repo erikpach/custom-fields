@@ -527,6 +527,16 @@ return [
         'field' => 'Field',
         'operator' => 'Operator',
         'value' => 'Value',
+        'placeholders' => [
+            'select_field_first' => 'Select a field first',
+            'select_operator_first' => 'Select an operator first',
+            'select_option' => 'Select an option',
+            'select_options' => 'Select one or more options',
+            'enter_comparison_value' => 'Enter comparison value',
+            'enter_number' => 'Enter a number',
+            'enter_date' => 'Enter a date (YYYY-MM-DD)',
+            'toggle_value' => 'Toggle value',
+        ],
     ],
 
     'date_constraint' => [

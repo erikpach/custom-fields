@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Relaticle\CustomFields\Models\Concerns\UsesCustomFields;
 use Relaticle\CustomFields\Models\Contracts\HasCustomFields;
 use Relaticle\CustomFields\Tests\Database\Factories\PostFactory;
+use Relaticle\CustomFields\Tests\Fixtures\Enums\PostStatus;
 
 class Post extends Model implements HasCustomFields
 {
@@ -21,6 +22,7 @@ class Post extends Model implements HasCustomFields
         'is_published' => 'boolean',
         'tags' => 'array',
         'json_array_of_objects' => 'array',
+        'string_backed_enum' => PostStatus::class,
     ];
 
     protected $guarded = [];

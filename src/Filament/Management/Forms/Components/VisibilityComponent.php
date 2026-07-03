@@ -273,6 +273,32 @@ final class VisibilityComponent extends Component
         return $this->sourceIs($get, ConditionSource::RelationAttribute);
     }
 
+    /**
+     * Selectable options for a model-attribute condition value, when the chosen attribute
+     * is cast to a backed enum. Empty for free-text attributes, so the value input falls
+     * back to a plain text field.
+     *
+     * @return array<string, string>
+     */
+    private function modelAttributeValueOptions(Get $get): array
+    {
+        if (! $this->isModelAttributeSource($get)) {
+            return [];
+        }
+
+        $entityType = $this->getEntityType($get);
+        $fieldCode = $get('field_code');
+
+        if (blank($entityType) || blank($fieldCode)) {
+            return [];
+        }
+
+        return rescue(
+            fn (): array => app(ModelAttributeDiscoveryService::class)->getAttributeValueOptions($entityType, $fieldCode),
+            []
+        );
+    }
+
     private function shouldShowSingleSelect(Get $get): bool
     {
         if (! $this->operatorRequiresValue($get)) {
@@ -280,7 +306,7 @@ final class VisibilityComponent extends Component
         }
 
         if ($this->isModelAttributeSource($get)) {
-            return false;
+            return $this->modelAttributeValueOptions($get) !== [];
         }
 
         if ($this->isRelationAttributeSource($get)) {
@@ -366,7 +392,7 @@ final class VisibilityComponent extends Component
         }
 
         if ($this->isModelAttributeSource($get)) {
-            return ! $this->shouldShowToggle($get);
+            return ! $this->shouldShowToggle($get) && ! $this->shouldShowSingleSelect($get);
         }
 
         $fieldData = $this->getFieldTypeData($get);
@@ -384,7 +410,7 @@ final class VisibilityComponent extends Component
     private function getFieldOptions(Get $get): array
     {
         if ($this->isModelAttributeSource($get)) {
-            return [];
+            return $this->modelAttributeValueOptions($get);
         }
 
         $fieldCode = $get('field_code');
@@ -406,33 +432,35 @@ final class VisibilityComponent extends Component
     private function getPlaceholder(Get $get): string
     {
         if (blank($get('field_code'))) {
-            return 'Select a field first';
+            return __('custom-fields::custom-fields.visibility.placeholders.select_field_first');
         }
 
         if (blank($get('operator'))) {
-            return 'Select an operator first';
+            return __('custom-fields::custom-fields.visibility.placeholders.select_operator_first');
         }
 
         if ($this->isModelAttributeSource($get)) {
-            return 'Enter comparison value';
+            return $this->modelAttributeValueOptions($get) !== []
+                ? __('custom-fields::custom-fields.visibility.placeholders.select_option')
+                : __('custom-fields::custom-fields.visibility.placeholders.enter_comparison_value');
         }
 
         $fieldData = $this->getFieldTypeData($get);
         if ($fieldData === null) {
-            return 'Enter comparison value';
+            return __('custom-fields::custom-fields.visibility.placeholders.enter_comparison_value');
         }
 
         if ($fieldData->dataType->isChoiceField()) {
             return $this->shouldShowMultipleSelect($get)
-                ? 'Select one or more options'
-                : 'Select an option';
+                ? __('custom-fields::custom-fields.visibility.placeholders.select_options')
+                : __('custom-fields::custom-fields.visibility.placeholders.select_option');
         }
 
         return match ($fieldData->dataType) {
-            FieldDataType::NUMERIC => 'Enter a number',
-            FieldDataType::DATE, FieldDataType::DATE_TIME => 'Enter a date (YYYY-MM-DD)',
-            FieldDataType::BOOLEAN => 'Toggle value',
-            default => 'Enter comparison value',
+            FieldDataType::NUMERIC => __('custom-fields::custom-fields.visibility.placeholders.enter_number'),
+            FieldDataType::DATE, FieldDataType::DATE_TIME => __('custom-fields::custom-fields.visibility.placeholders.enter_date'),
+            FieldDataType::BOOLEAN => __('custom-fields::custom-fields.visibility.placeholders.toggle_value'),
+            default => __('custom-fields::custom-fields.visibility.placeholders.enter_comparison_value'),
         };
     }
 

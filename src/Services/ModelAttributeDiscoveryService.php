@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Relaticle\CustomFields\Services;
 
+use BackedEnum;
+use Filament\Support\Contracts\HasLabel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -42,13 +44,13 @@ final class ModelAttributeDiscoveryService
         'hashed',
     ];
 
-    /** @var array<string, Collection<string, array{code: string, label: string, data_type: FieldDataType}>> */
+    /** @var array<string, Collection<string, array{code: string, label: string, data_type: FieldDataType, options: array<string, string>}>> */
     private static array $cache = [];
 
     /**
      * Get all discoverable attributes for an entity type.
      *
-     * @return Collection<string, array{code: string, label: string, data_type: FieldDataType}>
+     * @return Collection<string, array{code: string, label: string, data_type: FieldDataType, options: array<string, string>}>
      */
     public function getAttributes(string $entityType): Collection
     {
@@ -76,6 +78,7 @@ final class ModelAttributeDiscoveryService
                     'code' => (string) $column['name'],
                     'label' => $this->generateLabel((string) $column['name']),
                     'data_type' => $this->mapColumnType($column, $model),
+                    'options' => $this->resolveEnumOptions($model, (string) $column['name']),
                 ],
             ]);
 
@@ -103,6 +106,21 @@ final class ModelAttributeDiscoveryService
         $attribute = $attributes->get($attributeCode);
 
         return $attribute['data_type'] ?? null;
+    }
+
+    /**
+     * Get the selectable options for a specific attribute, keyed by the value stored
+     * on the model. Only backed-enum-cast attributes are optionable; everything else
+     * returns an empty array so callers fall back to a free-text comparison value.
+     *
+     * @return array<string, string>
+     */
+    public function getAttributeValueOptions(string $entityType, string $attributeCode): array
+    {
+        $attributes = $this->getAttributes($entityType);
+        $attribute = $attributes->get($attributeCode);
+
+        return $attribute['options'] ?? [];
     }
 
     public static function clearCache(): void
@@ -136,13 +154,53 @@ final class ModelAttributeDiscoveryService
                 return null;
             }
 
-            /** @var Model $model */
-            $model = $reflection->newInstanceWithoutConstructor();
+            // Prefer a fully constructed instance so casts registered by the constructor
+            // or trait initializers (e.g. enum casts) are visible to getCasts(); fall back
+            // to a constructor-less instance for models that cannot be built without args.
+            try {
+                /** @var Model $model */
+                $model = $reflection->newInstance();
+            } catch (Throwable) {
+                /** @var Model $model */
+                $model = $reflection->newInstanceWithoutConstructor();
+            }
 
             return $model;
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Resolve selectable options for a column cast to a backed enum. Labels use the
+     * enum's HasLabel implementation when present, otherwise a humanised case name.
+     * Returns an empty array for non-enum columns.
+     *
+     * @return array<string, string>
+     */
+    private function resolveEnumOptions(Model $model, string $column): array
+    {
+        try {
+            $cast = $model->getCasts()[$column] ?? null;
+        } catch (Throwable) {
+            return [];
+        }
+
+        $cast = is_string($cast) ? strtok($cast, ':') : false;
+
+        if ($cast === false || ! is_subclass_of($cast, BackedEnum::class)) {
+            return [];
+        }
+
+        $options = [];
+
+        foreach ($cast::cases() as $case) {
+            $options[(string) $case->value] = $case instanceof HasLabel
+                ? (string) $case->getLabel()
+                : Str::of($case->name)->headline()->toString();
+        }
+
+        return $options;
     }
 
     /**

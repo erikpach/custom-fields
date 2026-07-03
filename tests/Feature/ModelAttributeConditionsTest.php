@@ -14,6 +14,7 @@ use Relaticle\CustomFields\Models\CustomFieldSection;
 use Relaticle\CustomFields\Services\Visibility\BackendVisibilityService;
 use Relaticle\CustomFields\Services\Visibility\CoreVisibilityLogicService;
 use Relaticle\CustomFields\Services\Visibility\FrontendVisibilityService;
+use Relaticle\CustomFields\Tests\Fixtures\Enums\PostStatus;
 use Relaticle\CustomFields\Tests\Fixtures\Models\Post;
 
 beforeEach(function (): void {
@@ -71,6 +72,39 @@ describe('End-to-end model attribute visibility', function (): void {
         // Opposite: hidden when not published
         $unpublishedPost = Post::factory()->create(['is_published' => false]);
         expect($visibility->evaluate([], $unpublishedPost))->toBeFalse();
+    });
+
+    it('matches a backed-enum attribute against the condition string value', function (): void {
+        $field = CustomField::factory()->create([
+            'custom_field_section_id' => $this->section->id,
+            'name' => 'Published Only',
+            'code' => 'published_only',
+            'type' => 'text',
+            'settings' => [
+                'visibility' => [
+                    'mode' => VisibilityMode::SHOW_WHEN,
+                    'logic' => VisibilityLogic::ALL,
+                    'conditions' => [
+                        [
+                            'field_code' => 'string_backed_enum',
+                            'operator' => VisibilityOperator::EQUALS,
+                            'value' => 'published',
+                            'source' => ConditionSource::ModelAttribute,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $visibility = $this->coreLogic->getVisibilityData($field);
+
+        // The cast returns a PostStatus enum; the condition value is the backing string.
+        // Without unwrapping the enum, enum === 'published' is always false.
+        $published = Post::factory()->create(['string_backed_enum' => PostStatus::Published]);
+        expect($visibility->evaluate([], $published))->toBeTrue();
+
+        $draft = Post::factory()->create(['string_backed_enum' => PostStatus::Draft]);
+        expect($visibility->evaluate([], $draft))->toBeFalse();
     });
 
     it('hides field when model attribute condition is met (hide_when)', function (): void {

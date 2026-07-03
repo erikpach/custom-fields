@@ -89,3 +89,27 @@ it('returns empty collection for non-existent entity type', function (): void {
 
     expect($attributes)->toBeEmpty();
 });
+
+it('exposes value options for backed-enum-cast attributes using HasLabel labels', function (): void {
+    $options = $this->service->getAttributeValueOptions(Post::class, 'string_backed_enum');
+
+    expect($options)->toBe([
+        'draft' => 'Draft label',
+        'published' => 'Published label',
+    ]);
+});
+
+it('carries the enum options on the discovered attribute meta', function (): void {
+    $attributes = $this->service->getAttributes(Post::class);
+
+    expect($attributes->get('string_backed_enum')['options'])->toBe([
+        'draft' => 'Draft label',
+        'published' => 'Published label',
+    ])
+        ->and($attributes->get('title')['options'])->toBe([]);
+});
+
+it('returns no value options for non-enum or unknown attributes', function (): void {
+    expect($this->service->getAttributeValueOptions(Post::class, 'title'))->toBe([])
+        ->and($this->service->getAttributeValueOptions(Post::class, 'nonexistent'))->toBe([]);
+});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Relaticle\CustomFields\Enums;
 
+use BackedEnum;
 use Relaticle\CustomFields\Facades\CustomFieldsType;
 
 /**
@@ -48,6 +49,16 @@ enum VisibilityOperator: string
 
     public function evaluate(mixed $fieldValue, mixed $expectedValue): bool
     {
+        // Compare against the backing scalar when either operand is a backed enum
+        // (e.g. an enum-cast model attribute); otherwise enum === string is always false.
+        if ($fieldValue instanceof BackedEnum) {
+            $fieldValue = $fieldValue->value;
+        }
+
+        if ($expectedValue instanceof BackedEnum) {
+            $expectedValue = $expectedValue->value;
+        }
+
         return match ($this) {
             self::EQUALS => $this->evaluateEquals($fieldValue, $expectedValue),
             self::NOT_EQUALS => ! $this->evaluateEquals($fieldValue, $expectedValue),
